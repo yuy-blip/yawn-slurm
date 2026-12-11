@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "yawn-slurm"
 dynamic = ["version"]
-description = "An OpenAI-compatible gateway that starts LLM servers as Slurm jobs on request and stops them when idle."
+description = "An OpenAI-compatible gateway that starts LLM servers as Slurm jobs on request and gives their GPUs back as soon as another job needs them."
 readme = "README.md"
 requires-python = ">=3.8"
 license = { text = "Apache-2.0" }
@@ -22,17 +22,22 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/yuy-blip/yawn-slurm"
+Documentation = "https://github.com/yuy-blip/yawn-slurm/blob/main/docs/getting-started.md"
+Design = "https://github.com/yuy-blip/yawn-slurm/blob/main/docs/design.md"
+Issues = "https://github.com/yuy-blip/yawn-slurm/issues"
+
 [project.scripts]
-yawn-gateway = "yawn.gateway:main"
-llm-key = "yawn.key:main"
-llm-up = "yawn.up:main"
-llm-batch = "yawn.batch:main"
+yawn-gateway = "yawn_slurm.gateway:main"
+llm-key = "yawn_slurm.key:main"
+llm-up = "yawn_slurm.up:main"
 
 [tool.setuptools]
-packages = ["yawn"]
+packages = ["yawn_slurm"]
 
 [tool.setuptools.dynamic]
-version = { attr = "yawn.__version__" }
+version = { attr = "yawn_slurm.__version__" }
 
 [tool.ruff]
 line-length = 140
