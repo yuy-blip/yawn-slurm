@@ -13,7 +13,7 @@ valid key?), what they gain, and how to reproduce it.
 | the gateway, and the shared model jobs | an ordinary user, the gateway's account (`llm` in the docs) |
 | a user's own job (`llm-up`) | that user |
 | the settling role, observe stage | the gateway's account, or an administrator's where `PrivateData` hides usage or jobs; it writes nothing into Slurm |
-| the settling role, write stage | an account that may set a job's SiteFactor: an Operator or Administrator in Slurm, SlurmUser, or root. One the site already has, or a user of its own with `AdminLevel=Operator` and no account (so no association). Any of them can also change other jobs, and the first two the accounting database |
+| the settling role, write stage | an account that may set a job's SiteFactor: an Operator or Administrator in Slurm, SlurmUser, or root. Getting started makes a user of its own (`yawnsettle`) with `AdminLevel=Operator` and no account (so no association); one the site already has, or root, also works. Any of them can also change other jobs, and the first two the accounting database |
 
 Whoever can act as the gateway's account, and root, can read the requests and answers that pass through the gateway,
 every user's key (`keys.json` keeps them in plain text, so that `llm-key` can show a user the same key again) and

@@ -85,8 +85,8 @@ Before a maintenance reservation, `scancel -u llm` ends the shared jobs; the nex
    `--table /var/lib/yawn-slurm/site_factor.txt` if you used one): the SiteFactor it wrote goes back to 0, also on
    running jobs, so that one requeued later does not keep it.
 4. `sacctmgr remove user llm` and `sacctmgr remove account llm` (Slurm refuses while a job of theirs is still there),
-   and a user you made for the settling role, if any. The place the shared jobs used was the site's own: nothing to
-   remove there.
+   and the settling role's user if you made one (`yawnsettle` in Getting started), from Slurm and from the system.
+   The place the shared jobs used was the site's own: nothing to remove there.
 5. Remove `/var/lib/yawn` (and `/var/lib/yawn-slurm`), the links in `/usr/local/bin`, `/opt/yawn` and `/opt/yawn-src`.
 
 Only a change you made to `slurm.conf` needs undoing with a reconfigure.

@@ -40,8 +40,8 @@ minute, first as the gateway's account (observe), then from the schedule of an a
       --facts /var/lib/yawn/facts.json --state /var/lib/yawn/state.json [--table /var/lib/yawn-slurm/site_factor.txt]
 
 and `"facts": "/var/lib/yawn/facts.json"` in the gateway's config. These paths are those of the write stage, run by
-root; `/var/lib/yawn` is not writable by `llm`, so at the observe stage use a directory of `llm`'s own, as in Getting
-started. It needs the gateway's package to read what Slurm
+the user `yawnsettle` (an Operator in Slurm); `/var/lib/yawn` is not writable by `llm`, so at the observe stage use a
+directory of `llm`'s own, as in Getting started. It needs the gateway's package to read what Slurm
 says about users the same way the gateway does.
 
 ## What it writes, and when it does not

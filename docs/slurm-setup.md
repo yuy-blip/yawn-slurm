@@ -131,9 +131,10 @@ whether the facts were written lately.
   where Slurm shows that account everyone's usage and jobs (`PrivateData` without `usage`, `jobs`, `users`,
   `accounts`); otherwise an administrator's account runs it.
 - **Write** (`--stage write`) does the same and writes the values. Only an account that may update jobs can (an
-  Administrator or Operator in Slurm, SlurmUser, or root): run it from the schedule of an account your site already
-  has for that. No new privileged user is needed; a user of its own with `AdminLevel=Operator` and no account also
-  works.
+  Administrator or Operator in Slurm, SlurmUser, or root). Getting started makes a user of its own for it,
+  `yawnsettle`, with `AdminLevel=Operator` and no account. `sacctmgr add user` needs an account or a wckey; a wckey
+  adds no association (`sshare` does not list the user) and needs no `TrackWCKey`. An account your site already has
+  for this, or root, also works.
 
 While the settling role is at its observe stage, is not set up, or has set the values it wrote back to 0, the use of
 the shared models would count in nobody's priority. The gateway then sends them no request that does not say how long
@@ -143,13 +144,16 @@ the shared models would count in nobody's priority. The gateway then sends them 
 ### Setting up the write stage
 
 - Its output directory must be readable and not writable by the gateway: a writable state file would let the gateway
-  forge which values are the role's own. Getting started uses `/var/lib/yawn`, owned by root, group `llm`, mode 2750.
+  forge which values are the role's own. Getting started uses `/var/lib/yawn`, owned by `yawnsettle`, group `llm`,
+  mode 2750.
 - The account that runs it reads the gateway's `usage.json`, which the gateway writes readable by its group in its
-  working directory: let the group enter that directory and those above it.
+  working directory: let the group enter that directory and those above it. `yawnsettle` is in the group `llm` for
+  this.
 - Give the cron job the `PATH` (and `SLURM_CONF`, if you set one) your Slurm commands need, and `MAILTO` for when a run
   fails. `HOME=/` because some cron daemons do not run a job whose user's home they cannot enter.
   `/opt/yawn/bin/python` is the Python 3.8 or later the gateway was installed with, where `python3` may be older.
-- Root runs it in Getting started because it runs `/opt/yawn-src` and `/opt/yawn`, which only root may write.
+- It runs `/opt/yawn-src` and `/opt/yawn` with its privilege: keep them owned by root and not writable by
+  `yawnsettle` or `llm`.
 - To go back to the observe stage, first run `settle.py reset --state /var/lib/yawn/state.json` as that account: the
   values the write stage wrote stay in Slurm until then (an observe run with that state says how many jobs hold one).
 
@@ -176,7 +180,7 @@ account, and the settling role takes that value as its own from the first time i
 
 - It needs slurmctld's `JobSubmitPlugins=lua` (a restart) and a table the run writes with `--table` (at the write
   stage). slurmctld reads the table while it holds its locks, so keep it on the slurmctld host's own disk, in a
-  directory SlurmUser can read (for example `install -d -o root -m 755 /var/lib/yawn-slurm`, and
+  directory SlurmUser can read (for example `install -d -o yawnsettle -m 755 /var/lib/yawn-slurm`, and
   `--table /var/lib/yawn-slurm/site_factor.txt`, the path the script names).
 - So run the settling role on the slurmctld host (with `/opt/yawn-src` and `/opt/yawn` there too, as in step 1 of
   Getting started), where it must also read the gateway's `usage.json` and write facts the gateway reads: put the
