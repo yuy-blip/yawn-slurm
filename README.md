@@ -5,12 +5,12 @@ One shared LLM for everyone on your Slurm cluster, run as a Slurm job in the low
 </h3>
 
 <p align="center">
-| <a href="docs/design.md"><b>How it works</b></a> | <a href="docs/getting-started.md"><b>Getting started</b></a> | <a href="examples"><b>Examples</b></a> | <a href="SECURITY.md"><b>Security</b></a> |
+| <a href="https://github.com/yuy-blip/yawn-slurm/blob/main/docs/design.md"><b>How it works</b></a> | <a href="https://github.com/yuy-blip/yawn-slurm/blob/main/docs/getting-started.md"><b>Getting started</b></a> | <a href="https://github.com/yuy-blip/yawn-slurm/tree/main/examples"><b>Examples</b></a> | <a href="https://github.com/yuy-blip/yawn-slurm/blob/main/SECURITY.md"><b>Security</b></a> |
 </p>
 
 <p align="center">
 <a href="https://github.com/yuy-blip/yawn-slurm/actions/workflows/tests.yml"><img alt="tests" src="https://github.com/yuy-blip/yawn-slurm/actions/workflows/tests.yml/badge.svg"></a>
-<a href="LICENSE"><img alt="license: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
+<a href="https://github.com/yuy-blip/yawn-slurm/blob/main/LICENSE"><img alt="license: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
 <img alt="python: 3.8+" src="https://img.shields.io/badge/python-3.8%2B-blue">
 </p>
 
@@ -37,7 +37,7 @@ of the same model, or where a shared LLM runs under one service account and nobo
 - Work that must not be stopped runs as the user's own job of the same model: `llm-up MODEL --time 2:00:00`.
 
 It does not limit use or GPU-hour budgets. On a full cluster the shared model waits behind every job. Only Fair
-Tree fair-share is supported ([full list](docs/design.md#what-it-gives-up)).
+Tree fair-share is supported ([full list](https://github.com/yuy-blip/yawn-slurm/blob/main/docs/design.md#what-it-gives-up)).
 
 ## What a site must do
 
@@ -50,7 +50,7 @@ Tree fair-share is supported ([full list](docs/design.md#what-it-gives-up)).
    sacctmgr add user llm account=llm
    ```
    If the account may not yet use the place, `--check` prints the one command that lets it.
-3. Run the settling role ([`contrib/slurm-settle`](contrib/slurm-settle)) on a schedule, so that use counts in
+3. Run the settling role ([`contrib/slurm-settle`](https://github.com/yuy-blip/yawn-slurm/tree/main/contrib/slurm-settle)) on a schedule, so that use counts in
    Slurm's priorities. Until it writes, the shared models refuse requests that do not say how long.
 
 Where no place fits, `--check` prints the lightest way to make one; where Slurm preempts no job, it says what each way
@@ -66,30 +66,30 @@ python3 -m venv /opt/yawn && /opt/yawn/bin/pip install /opt/yawn-src    # Python
 ln -s /opt/yawn/bin/llm-key /opt/yawn/bin/llm-up /usr/local/bin/
 ```
 
-As the gateway's account, with an edited [`examples/config.json`](examples/config.json):
+As the gateway's account, with an edited [`examples/config.json`](https://github.com/yuy-blip/yawn-slurm/blob/main/examples/config.json):
 
 ```bash
 /opt/yawn/bin/yawn-gateway --check config.json    # says what it would do and what is missing
 /opt/yawn/bin/yawn-gateway config.json
 ```
 
-Job script, settling role: [Getting started](docs/getting-started.md).
+Job script, settling role: [Getting started](https://github.com/yuy-blip/yawn-slurm/blob/main/docs/getting-started.md).
 
 ## Documentation
 
-[Getting started](docs/getting-started.md), [Using it](docs/using.md) (keys, errors, `llm-up`),
-[Slurm setup](docs/slurm-setup.md), [Configuration](docs/configuration.md), [Operations](docs/operations.md),
-[Upgrading](docs/upgrading.md), [Design](docs/design.md), [Security](SECURITY.md).
+[Getting started](https://github.com/yuy-blip/yawn-slurm/blob/main/docs/getting-started.md), [Using it](https://github.com/yuy-blip/yawn-slurm/blob/main/docs/using.md) (keys, errors, `llm-up`),
+[Slurm setup](https://github.com/yuy-blip/yawn-slurm/blob/main/docs/slurm-setup.md), [Configuration](https://github.com/yuy-blip/yawn-slurm/blob/main/docs/configuration.md), [Operations](https://github.com/yuy-blip/yawn-slurm/blob/main/docs/operations.md),
+[Upgrading](https://github.com/yuy-blip/yawn-slurm/blob/main/docs/upgrading.md), [Design](https://github.com/yuy-blip/yawn-slurm/blob/main/docs/design.md), [Security](https://github.com/yuy-blip/yawn-slurm/blob/main/SECURITY.md).
 
 ## Status
 
 Alpha. Tested against a stand-in Slurm and model server (CI: Python 3.8, 3.10, 3.12, 3.13) and on a one-node real
-Slurm with GPUs that do not exist; not yet on real GPUs or in production ([details](docs/design.md#what-has-been-tested)). Read
-[SECURITY.md](SECURITY.md) before opening it to users.
+Slurm with GPUs that do not exist; not yet on real GPUs or in production ([details](https://github.com/yuy-blip/yawn-slurm/blob/main/docs/design.md#what-has-been-tested)). Read
+[SECURITY.md](https://github.com/yuy-blip/yawn-slurm/blob/main/SECURITY.md) before opening it to users.
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Apache-2.0. The settling role in [`contrib/slurm-settle`](contrib/slurm-settle)
-follows Slurm's fair-share code and is GPL-2.0-or-later, like Slurm; see [NOTICE](NOTICE).
+See [CONTRIBUTING.md](https://github.com/yuy-blip/yawn-slurm/blob/main/CONTRIBUTING.md). Apache-2.0. The settling role in [`contrib/slurm-settle`](https://github.com/yuy-blip/yawn-slurm/tree/main/contrib/slurm-settle)
+follows Slurm's fair-share code and is GPL-2.0-or-later, like Slurm; see [NOTICE](https://github.com/yuy-blip/yawn-slurm/blob/main/NOTICE).
 
 Slurm is a registered trademark of SchedMD LLC. This project is not affiliated with or endorsed by SchedMD.
