@@ -9,11 +9,12 @@ Wants=network-online.target
 [Service]
 # EDIT: the account that owns the model's Slurm jobs. No root, no GPU.
 User=llm
-# EDIT: the config, the job script, keys and the request log live here.
+# EDIT: the config, keys and the request log live here (the job script lives where only root can write).
 WorkingDirectory=/home/llm/yawn
 # /run/yawn holds the key socket: owned by User, not writable by others.
 RuntimeDirectory=yawn
-ExecStart=/usr/bin/yawn-gateway config.json
+# EDIT: where yawn is installed (docs/getting-started.md: /opt/yawn).
+ExecStart=/opt/yawn/bin/yawn-gateway config.json
 UMask=0077
 LimitNOFILE=65536
 Restart=on-failure

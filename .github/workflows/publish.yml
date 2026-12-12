@@ -1,0 +1,36 @@
+name: publish
+
+# Builds the package and uploads it with PyPI's trusted publishing (no token is kept here): to TestPyPI when started
+# by hand (Actions > publish > Run workflow), to PyPI when a release is published. Each index must first list this
+# repository, this workflow (publish.yml) and the environment (testpypi or pypi) as a trusted publisher.
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    environment: ${{ github.event_name == 'release' && 'pypi' || 'testpypi' }}
+    permissions:
+      id-token: write  # trusted publishing: the upload proves it comes from this workflow
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          python -m pip install build
+          python -m build
+      - name: Upload to TestPyPI
+        if: github.event_name != 'release'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+      - name: Upload to PyPI
+        if: github.event_name == 'release'
+        uses: pypa/gh-action-pypi-publish@release/v1

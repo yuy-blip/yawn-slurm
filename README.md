@@ -1,11 +1,11 @@
 <h1 align="center">YAWN</h1>
 
 <h3 align="center">
-An LLM for everyone on your Slurm cluster that is there when they ask and out of the way when they don't
+One shared LLM for everyone on your Slurm cluster, run as a Slurm job in the lowest place the site has.
 </h3>
 
 <p align="center">
-| <a href="docs/getting-started.md"><b>Getting started</b></a> | <a href="examples"><b>Examples</b></a> | <a href="SECURITY.md"><b>Security</b></a> |
+| <a href="docs/design.md"><b>How it works</b></a> | <a href="docs/getting-started.md"><b>Getting started</b></a> | <a href="examples"><b>Examples</b></a> | <a href="SECURITY.md"><b>Security</b></a> |
 </p>
 
 <p align="center">
@@ -16,71 +16,80 @@ An LLM for everyone on your Slurm cluster that is there when they ask and out of
 
 ---
 
-## About
+YAWN is a small gateway that gives the users of a Slurm cluster an OpenAI-compatible endpoint. The model server (for
+example vLLM) runs as an ordinary Slurm job, which the gateway submits when a request comes. A job of a higher QoS or
+partition tier that needs the GPU preempts it (running requests get up to KillWait to finish); for another user's job
+in the same place, the gateway cancels it. Which job gets a GPU stays Slurm's decision.
 
-YAWN is a small gateway between people who want an OpenAI-compatible endpoint and a Slurm cluster whose GPUs are shared. The model server (for example vLLM) runs as an ordinary Slurm job. YAWN starts that job when someone sends a request, holds the request while the model loads, and stops the job when nobody is using it. Which job gets a GPU, and when, stays Slurm's decision.
+```
+user --(key from llm-key)--> gateway --sbatch--> shared Slurm job: worker -> model server
+                                                  (in the lowest place the site has;
+                                                   other jobs on those GPUs preempt it, or
+                                                   the gateway cancels it for them)
+```
 
-It is for you if any of these sounds familiar:
+It is for sites where a shared LLM holds a GPU all day but is used a few hours, where users start their own copies
+of the same model, or where a shared LLM runs under one service account and nobody can tell who used how much.
 
-- The shared LLM is used a few hours a day but holds a GPU around the clock, while other people's jobs wait.
-- When you stop it, everyone starts their own copy of the same model and they compete for the same GPUs.
-- Everything runs under one service account, so nobody can tell who used how much.
+- Each user gets their own key, and each request is charged to that user's Slurm fair-share at the rate of a job in
+  their lowest QoS.
+- When requests wait, the next one goes to the user whose job Slurm would start first.
+- Work that must not be stopped runs as the user's own job of the same model: `llm-up MODEL --time 2:00:00`.
 
-## Features
+It does not limit use or GPU-hour budgets. On a full cluster the shared model waits behind every job. Only Fair
+Tree fair-share is supported ([full list](docs/design.md#what-it-gives-up)).
 
-- **Starts on request, stops when idle.** The first request submits the model's job; requests are held while it loads.
-- **Knows the queue.** While Slurm keeps the job pending, clients get a clear `503` with Slurm's reason and a `Retry-After`, and the job keeps its place in line while clients keep asking.
-- **Leaves GPU decisions to Slurm.** The job runs in the QoS your site chooses; preemption and requeue are followed.
-- **Knows who is asking.** Every cluster user gets their own key with no list for an administrator to maintain, and every request is recorded per user.
-- **Shares one model fairly.** No per-user quotas; the next free slot goes to the waiting user with the fewest requests in flight, then the least use.
-- **No way around the gateway.** With vLLM's Unix socket (as in the example job script) the model server is never on the network: a small worker in the job guards every path.
-- **Your own job when you need it.** If the shared job is waiting, `llm-up` runs the same model as the user's own job, at the user's own priority, behind the same endpoint; `llm-batch` sends bulk work through the queue.
-- **Small.** One Python package, standard library only. No database, no root, no changes to Slurm.
+## What a site must do
 
-## Getting started
+1. Have Slurm preempt jobs (by QoS or by partition priority) and have a place for the shared jobs that every other
+   job on those GPUs can preempt, such as a standby QoS. `yawn-gateway --check` finds it. Where such a place exists,
+   nothing new is added to Slurm.
+2. Create the gateway's account right below root with no shares:
+   ```bash
+   sacctmgr add account llm parent=root fairshare=0
+   sacctmgr add user llm account=llm
+   ```
+   If the account may not yet use the place, `--check` prints the one command that lets it.
+3. Run the settling role ([`contrib/slurm-settle`](contrib/slurm-settle)) on a schedule, so that use counts in
+   Slurm's priorities. Until it writes, the shared models refuse requests that do not say how long.
+
+Where no place fits, `--check` prints the lightest way to make one; where Slurm preempts no job, it says what each way
+to add preemption would change for everyone.
+
+## Shortest install
+
+As root, on a filesystem the compute nodes share:
 
 ```bash
-pip install git+https://github.com/yuy-blip/yawn-slurm
+git clone https://github.com/yuy-blip/yawn-slurm /opt/yawn-src
+python3 -m venv /opt/yawn && /opt/yawn/bin/pip install /opt/yawn-src    # Python 3.8 or later
+ln -s /opt/yawn/bin/llm-key /opt/yawn/bin/llm-up /usr/local/bin/
 ```
 
-`config.json` (the job script is [`examples/model.sbatch`](examples/model.sbatch) with your partition filled in):
-
-```json
-{
-  "listen": "192.0.2.10:8080",
-  "key_socket": "/run/yawn/key.sock",
-  "models": {
-    "Qwen/Qwen2.5-7B-Instruct": {"sbatch": "model.sbatch"}
-  }
-}
-```
+As the gateway's account, with an edited [`examples/config.json`](examples/config.json):
 
 ```bash
-yawn-gateway --check config.json    # says what it would do and what is missing
-yawn-gateway config.json
+/opt/yawn/bin/yawn-gateway --check config.json    # says what it would do and what is missing
+/opt/yawn/bin/yawn-gateway config.json
 ```
 
-A user on the cluster:
+Job script, settling role: [Getting started](docs/getting-started.md).
 
-```bash
-export OPENAI_API_KEY=$(llm-key)
-curl http://192.0.2.10:8080/v1/chat/completions -H "Authorization: Bearer $OPENAI_API_KEY" \
-     -H 'Content-Type: application/json' \
-     -d '{"model": "Qwen/Qwen2.5-7B-Instruct", "messages": [{"role": "user", "content": "hello"}]}'
-```
+## Documentation
 
-The first request waits while the job starts and the model loads; later ones are answered at once. See [Getting started](docs/getting-started.md) for the job script and the options.
+[Getting started](docs/getting-started.md), [Using it](docs/using.md) (keys, errors, `llm-up`),
+[Slurm setup](docs/slurm-setup.md), [Configuration](docs/configuration.md), [Operations](docs/operations.md),
+[Upgrading](docs/upgrading.md), [Design](docs/design.md), [Security](SECURITY.md).
 
 ## Status
 
-Alpha. Tested end to end against a stand-in Slurm and model server (`python3 tests/run_tests.py`, no GPU needed) on Python 3.8 to 3.13. Tried on one real Slurm cluster with vLLM: start on request, waiting in the queue, loading, streaming, idle stop, gateway restart, and refusing requests that bypass the gateway. Preemption, `llm-up` and `llm-batch` have not been tried on a real cluster yet. Not yet used in production. Read [SECURITY.md](SECURITY.md) before opening it to users.
+Alpha. Tested against a stand-in Slurm and model server (CI: Python 3.8, 3.10, 3.12, 3.13) and on a one-node real
+Slurm with GPUs that do not exist; not yet on real GPUs or in production ([details](docs/design.md#what-has-been-tested)). Read
+[SECURITY.md](SECURITY.md) before opening it to users.
 
-## Contributing
+## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## License
-
-Apache-2.0. The optional add-on in [`contrib/slurm-settle`](contrib/slurm-settle) runs inside or next to Slurm and is GPL-2.0-or-later, like Slurm; see [NOTICE](NOTICE).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Apache-2.0. The settling role in [`contrib/slurm-settle`](contrib/slurm-settle)
+follows Slurm's fair-share code and is GPL-2.0-or-later, like Slurm; see [NOTICE](NOTICE).
 
 Slurm is a registered trademark of SchedMD LLC. This project is not affiliated with or endorsed by SchedMD.
