@@ -134,19 +134,22 @@ request that does not say how long.
    Add `"facts": "/path/to/llm/settle/facts.json"` to the gateway's config and restart it. `--check` then reports the
    stage. Compare the values it would write (in `values.json` and its output) with what `sprio` shows, for days or
    weeks.
-2. Write stage, once the values look right, run by an account that may update jobs (here root):
+2. Write stage, once the values look right, run by a user of its own that may update jobs: a Slurm Operator with no
+   account, so it adds no association. As root, in this order:
    ```bash
-   install -d -o root -g llm -m 2750 /var/lib/yawn
+   useradd --system --no-create-home --shell /usr/sbin/nologin --groups llm yawnsettle
+   sacctmgr add user yawnsettle wckey=yawn adminlevel=Operator    # a wckey instead of an account
+   install -d -o yawnsettle -g llm -m 2750 /var/lib/yawn
    ```
    and in `/etc/cron.d/yawn-settle`:
    ```
    PATH=/usr/bin:/bin:/usr/local/bin
    HOME=/
    MAILTO=root
-   * * * * *  root  /opt/yawn/bin/python /opt/yawn-src/contrib/slurm-settle/settle.py run --stage write --usage /path/to/llm/workdir/usage.json --facts /var/lib/yawn/facts.json --state /var/lib/yawn/state.json
+   * * * * *  yawnsettle  /opt/yawn/bin/python /opt/yawn-src/contrib/slurm-settle/settle.py run --stage write --usage /path/to/llm/workdir/usage.json --facts /var/lib/yawn/facts.json --state /var/lib/yawn/state.json
    ```
    Then remove `llm`'s crontab line, set `"facts": "/var/lib/yawn/facts.json"` in the gateway's config, and restart
-   the gateway.
+   the gateway. Root also works: `root` in place of `yawnsettle` in the cron line and in `install -o`.
 
 Who may run each stage, why the directory is set up this way, going back to the observe stage, large sites, the
 optional `job_submit.lua`, and what happens without a settling role:
