@@ -11,7 +11,7 @@ config`, `sacctmgr show qos/assoc`, the partitions) and reports:
 - where the shared jobs go: the place, preemptible by every other job on its GPUs by ending or requeueing it, counted
   in no limit that others share, paid for by an account right below root with `Fairshare=0`
   ([Slurm setup](slurm-setup.md));
-- whether others may run jobs in that same place (the gateway then lets a shared job go for them);
+- whether others may run jobs in that same place (the gateway then cancels a shared job for them);
 - whether Slurm keeps an ended job long enough for the gateway to see how it ended (`MinJobAge`);
 - whether use counts in Slurm (the half-life, no site_factor plugin, the settling role's stage and its facts written
   lately).
@@ -57,8 +57,8 @@ they are only of the jobs it may see.
 
 ## Known limits
 
-- A request running when Slurm stops the shared job gets the server's `--shutdown-timeout` (about KillWait) to finish;
-  a longer one is cut.
+- A request running when Slurm stops the shared job gets the server's `--shutdown-timeout` (at most KillWait minus 5 s)
+  to finish; a longer one is cut.
 - A job that answered and then stops answering (a cut network, a server that no longer answers its health check) is
   cancelled once it has not served for `start_timeout_s` (30 minutes by default) with no request sent to it, and the
   next request starts a new one; until then requests are told the model is loading. A server that answers its health

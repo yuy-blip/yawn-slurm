@@ -21,12 +21,13 @@ it allows, and no limit that forbids jobs. Their use is charged to that associat
 
 The first request starts the model's job and waits while the model loads. If the cluster is full, the reply is a `503`
 that says why, with a `Retry-After`; the job stays in the queue and starts when Slurm gives it a GPU. Once running, the
-job stays until Slurm stops it: another job takes its GPU (after the requests running in it finish, up to KillWait),
-and its idle time costs nobody.
+job runs until its time limit (60 minutes by default), until another job takes its GPU (the requests running in it get
+up to KillWait to finish), or until the gateway cancels it for another job in its place. Its idle time is paid by the
+gateway's account, not by any user.
 
 When more requests wait than the job takes at once, the next one goes to the user whose job Slurm would start first.
-When several requests run at once, each busy GPU-second is shared out among them by the places they hold in the
-server: it is charged once. [Design](design.md) explains both.
+When several requests run at once, each busy GPU-second is charged once, split by the sequences each request holds in
+the server. [Design](design.md) explains both.
 
 ## Your own use
 

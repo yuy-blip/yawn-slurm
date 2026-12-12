@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 The YAWN authors
 # SPDX-License-Identifier: Apache-2.0
-"""yawn_slurm.worker: runs inside the Slurm job. Starts the model server, guards it, and tells the gateway where it is.
+"""yawn_slurm.worker: runs inside the Slurm job. Starts the model server, passes on to it only the gateway's requests,
+and tells the gateway where it is.
 
   python3 -m yawn_slurm.worker -- vllm serve MODEL --uds {socket}
 
@@ -202,7 +203,7 @@ def main():
     # three quarters of the gateway's beat_ttl_s (gw: half the interval each).
 
     def stop(code, why="ended"):
-        try:  # briefly: a gateway that is down must not eat into the time the server has to finish
+        try:  # briefly: a gateway that is down must not shorten the time the server has to finish
             gw("/gw/unregister", timeout=3, why=why)
         except Exception:  # noqa: BLE001
             pass
@@ -235,8 +236,8 @@ def main():
             if not announced:
                 announced = True
                 say("registered")
-        except urllib.error.HTTPError as e:  # the gateway answered but refused: keep trying (a shared job nobody
-            try:                               # uses costs nobody and every job preempts it; a user's own is theirs)
+        except urllib.error.HTTPError as e:  # the gateway answered but refused: keep trying (a shared job nobody uses
+            try:                               # is paid by the gateway's account and ends at its time limit; a user's own is theirs)
                 why = json.loads(e.read())["error"]["message"]
             except Exception:  # noqa: BLE001
                 why = str(e)

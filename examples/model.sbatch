@@ -8,7 +8,7 @@
 #SBATCH --gres=gpu:1               # EDIT
 # No --qos and no --time: the gateway gives a shared job the place it found for it (a QoS, or a partition, that every
 # other job on those GPUs can preempt: docs/slurm-setup.md), the largest nice a user may give, and its time
-# limit, on sbatch's command line, so the shared job takes only GPUs nobody else wants. llm-up runs this same script as
+# limit, on sbatch's command line, so the shared job waits behind every other job. llm-up runs this same script as
 # the user's own job, in the user's own QoS, for the time the user gives.
 
 # yawn_slurm.worker starts the server on a private Unix socket ({socket}), lets only the gateway through, and tells the
@@ -20,8 +20,8 @@
 # the gateway. If yawn_slurm.worker itself runs inside a container, pass it SLURM_JOB_ID and every variable the gateway or
 # llm-up sets (YAWN_GATEWAY, YAWN_TOKEN, YAWN_MODEL, YAWN_BEAT_S): it stops at once without one of them.
 # --shutdown-timeout: when Slurm stops the job, requests already running get this many seconds to finish. Set it
-# to the cluster's KillWait minus 5 s (any job gets KillWait; after it Slurm kills the job, and the worker waits this
-# long and 5 s more).
+# to at most the cluster's KillWait minus 5 s (any job gets KillWait; after it Slurm kills the job, and the worker waits
+# this long and 5 s more). 20 fits KillWait 25 s or more (the default KillWait, 30 s, allows up to 25).
 # --max-num-seqs: how many sequences the server runs at once (an answer of n, and a prompt or input of a list, is a
 # sequence each). The gateway sends a job no more requests than that, the rest wait in the gateway in Slurm's order;
 # a request that takes several is sent as one and its parts start as places free. Keep it at or below what the GPU's

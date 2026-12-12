@@ -15,7 +15,7 @@ The shared job must never be ahead of anyone, and Slurm, not the gateway, must k
   - no group limit that others are held to counts the shared job (the place's, its partition's QoS, the accounts above
     the gateway's): a job the limit holds back waits; it does not preempt.
 Others whose jobs may run in that same place are not preempted by it, nor preempt it (Slurm never preempts within one
-QoS, or one partition tier): for them the gateway lets a shared job go when one of theirs waits, and a shared job ends
+QoS, or one partition tier): for them the gateway cancels a shared job when one of theirs waits, and a shared job ends
 at its time limit at the latest.
 The usage recorded per user counts in Slurm only through the settling role of contrib/slurm-settle, at its write stage:
 it writes the usage into the SiteFactor of waiting jobs and writes the facts the gateway reads about everyone (without
@@ -471,9 +471,9 @@ def check_slurm(models, say, note, me=None, poll_s=5, facts=None, standby=None, 
                 within = kind == "QoS" and "within" in words(qos[name]["mode"]) | words(gmode)
                 note(f"{kind} {name} is open to others too ({', '.join(others[:8])}{', ...' if len(others) > 8 else ''}): their"
                      f" jobs and the shared ones do not preempt each other" + (" (but for WITHIN, by which theirs preempt the"
-                     " shared ones, of priority 1)" if within else "") + f", so the gateway lets a shared job go when one of"
+                     " shared ones, of priority 1)" if within else "") + f", so the gateway cancels a shared job when one of"
                      f" theirs waits for its GPU (seen every poll_s, {poll_s:g} s), and a shared job ends after {time_min:g} min at"
-                     " the latest" + (" (PrivateData=jobs hides their jobs from the gateway: only the time limit stands)"
+                     " the latest" + (" (PrivateData=jobs hides their jobs from the gateway: only the time limit bounds their wait)"
                                       if "jobs" in words(conf.get("PrivateData")) else ""))
     if standby is not None:  # (the gateway, while it runs: the checks above are those the shared jobs' place rests on)
         return True

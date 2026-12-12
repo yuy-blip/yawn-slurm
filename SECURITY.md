@@ -29,19 +29,19 @@ jobs. If you can, keep that directory where the compute nodes do not mount it (t
 there; with `job_submit.lua`, from the slurmctld host), with `#SBATCH --chdir` and `--output` in the job script
 pointing at a place on the nodes.
 
-## What is trusted, and what the gateway guarantees
+## What is trusted, and what the gateway is designed to ensure
 
 - A request is attributed to the cluster user who obtained the key. Keys are handed out only over a local socket on
   which the kernel identifies the caller.
-- A model server started through `yawn_slurm.worker` with `{socket}` cannot be used without going through the gateway,
-  on any path. It listens on a Unix socket in a directory only the job's account can open, and the worker in front of
-  it passes on only requests that carry the job's secret. (A model server's own API key is not enough: vLLM, for
-  example, applies its key only to paths under `/v1` and a few other prefixes.)
+- A model server started through `yawn_slurm.worker` with `{socket}` cannot be used without going through the gateway
+  (the tests try paths in and outside `/v1`). It listens on a Unix socket in a directory only the job's account can
+  open, and the worker in front of it passes on only requests that carry the job's secret. (A model server's own API key
+  is not enough: vLLM, for example, applies its key only to paths under `/v1` and a few other prefixes.)
 - One user cannot read another user's requests through the gateway. Every request to a shared server gets a per-user
   `cache_salt`, so a server that honours it (vLLM does) keeps its prefix cache apart per user.
-- One user cannot jump the line in a shared server. Every request to it gets its place in the server's order (the
-  body's `priority`, from Slurm's order), and the gateway always drops a client's own `X-Vllm-Priority` and
-  `X-data-parallel-rank` headers.
+- One user cannot make a shared server start their request before others that Slurm's order puts first. Every request to
+  it gets its place in the server's order (the body's `priority`, from Slurm's order), and the gateway always drops a
+  client's own `X-Vllm-Priority` and `X-data-parallel-rank` headers.
 - The gateway connects only to machines that registered with it, at the address the registration came from. A shared
   job registers with a token of its own, made from the gateway's secret and a mark given to that job (its
   `--comment`): a token seen on the network serves no other job. The gateway does not check that a registration comes

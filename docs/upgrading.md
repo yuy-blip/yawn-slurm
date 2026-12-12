@@ -55,7 +55,8 @@ That version used a QoS `yawn` with `UsageFactor=0`, listed in every QoS's `Pree
 1. Put `llm`'s account right below root with `Fairshare=0`:
    `sacctmgr modify account llm set parent=root fairshare=0`.
 2. `yawn` still fits as a place, and its `UsageFactor=0` is no longer needed. To use the place the site already has
-   instead: let `llm` use it (`sacctmgr modify user llm set qos=idle defaultqos=idle`), restart the gateway, and once
+   instead: let `llm` use it (`sacctmgr modify user llm set qos=PLACE defaultqos=PLACE`, with PLACE the name of that
+   QoS, for example `idle`), restart the gateway, and once
    no job of `llm` is left in `yawn`, take `yawn` out of every QoS's `Preempt` (`sacctmgr modify qos where name=normal
    set Preempt-=yawn`, for each) and remove it (`sacctmgr remove qos yawn`).
 

@@ -6,9 +6,10 @@ cluster still needs.
 
 ## The place for the shared jobs
 
-A shared job must never be ahead of anyone: it runs only on GPUs nobody else wants and gives them back as soon as
-another job needs them. Slurm enforces this wherever it can, so it holds even when the gateway is broken. The gateway
-uses a place the site already has, one that fits how Slurm preempts there:
+A shared job must never be ahead of anyone. Jobs of a higher QoS or partition tier preempt it as soon as they need
+its GPUs, which Slurm does also when the gateway is broken. For another user's job in the same place, the gateway
+cancels the shared job; if the gateway is broken, the shared job's time limit bounds that job's wait (see below). The
+gateway uses a place the site already has, one that fits how Slurm preempts there:
 
 - Where Slurm preempts by QoS (`PreemptType=preempt/qos`): a QoS that
   - is listed in the `Preempt` of every other QoS that may run on the models' GPUs, and lists none itself;
@@ -66,14 +67,14 @@ The gateway submits each shared job to the place with:
 
 Slurm never preempts within one QoS, or between partitions of one tier. So:
 
-- Where other users' jobs may run in the same place, the gateway lets a running shared job go when one of theirs that
+- Where other users' jobs may run in the same place, the gateway cancels a running shared job when one of theirs that
   asks for GPUs waits there for a node it could use. It sees such jobs at each poll, in every partition. For each such
-  job it lets one shared job go at a time, and the next only once the last has left Slurm. Requests already running
+  job it cancels one shared job at a time, and the next only once the last has left Slurm. Requests already running
   get the server's `--shutdown-timeout`. It starts no new job of that model while the job waits. If the gateway is
   broken, they wait for the shared job's time limit at most. Where `PrivateData=jobs` hides their jobs from the
-  gateway's account, the time limit is all that stands for them.
+  gateway's account, only the time limit bounds their wait.
 - The shared jobs of all models share one place, and all have priority 1, so among themselves Slurm starts them in
-  the order they were submitted. When one model's job waits in the queue, the gateway lets another model's job go if
+  the order they were submitted. When one model's job waits in the queue, the gateway cancels another model's job if
   no request for it is in the gateway: one on a node of the waiting job's partition when Slurm says it waits for nodes,
   one on any node otherwise. It does not do this while Slurm is sure not to start the waiting job yet (its begin time,
   a dependency, a hold, the partition's limits or state).
@@ -81,7 +82,7 @@ Slurm never preempts within one QoS, or between partitions of one tier. So:
 ## What the shared jobs cost others
 
 - A job that needs a shared job's GPU waits for it to stop, as for any job Slurm stops: requests running in it get the
-  server's `--shutdown-timeout` to finish, which the job script sets to KillWait minus 5 s (see
+  server's `--shutdown-timeout` to finish, which the job script sets to at most KillWait minus 5 s (see
   [`examples/model.sbatch`](../examples/model.sbatch)), so they get what any job gets.
 - The users' own QoS are left as they are. A request that does not say how long uses spare time and takes only its
   order and its rate from its user's lowest QoS, so a `GraceTime` there changes nothing for it.

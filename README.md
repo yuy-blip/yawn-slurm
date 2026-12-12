@@ -1,7 +1,7 @@
 <h1 align="center">YAWN</h1>
 
 <h3 align="center">
-One shared LLM for everyone on your Slurm cluster, running only on GPUs that no other job needs.
+One shared LLM for everyone on your Slurm cluster, run as a Slurm job in the lowest place the site has.
 </h3>
 
 <p align="center">
@@ -17,17 +17,19 @@ One shared LLM for everyone on your Slurm cluster, running only on GPUs that no 
 ---
 
 YAWN is a small gateway that gives the users of a Slurm cluster an OpenAI-compatible endpoint. The model server (for
-example vLLM) runs as an ordinary Slurm job, which the gateway submits when a request comes. Slurm takes the GPU back
-as soon as another job needs it; which job gets a GPU stays Slurm's decision.
+example vLLM) runs as an ordinary Slurm job, which the gateway submits when a request comes. A job of a higher QoS or
+partition tier that needs the GPU preempts it (running requests get up to KillWait to finish); for another user's job
+in the same place, the gateway cancels it. Which job gets a GPU stays Slurm's decision.
 
 ```
 user --(key from llm-key)--> gateway --sbatch--> shared Slurm job: worker -> model server
                                                   (in the lowest place the site has;
-                                                   any other job on those GPUs preempts it)
+                                                   other jobs on those GPUs preempt it, or
+                                                   the gateway cancels it for them)
 ```
 
 It is for sites where a shared LLM holds a GPU all day but is used a few hours, where users start their own copies
-of the same model, or where it runs under one service account, so nobody can tell who used how much.
+of the same model, or where a shared LLM runs under one service account and nobody can tell who used how much.
 
 - Each user gets their own key, and each request is charged to that user's Slurm fair-share at the rate of a job in
   their lowest QoS.

@@ -277,7 +277,7 @@ def collect(conf, partitions, own, gateway=None):
 
     if partitions is not None:
         where = set(partitions)
-    else:  # the partitions the gateway's one QoS is let into (all if that is not known)
+    else:  # the partitions the gateway's QoS is let into, where its user has exactly one QoS (else all)
         theirs = {q for r in rows if r["User"] == gateway for q in r["QOS"].split(",") if q}
         y = next(iter(theirs)) if len(theirs) == 1 else None
 

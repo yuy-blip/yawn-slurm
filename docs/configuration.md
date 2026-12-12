@@ -41,7 +41,7 @@ Write numbers as JSON numbers, not in quotes. The gateway checks the type and ra
 | `backend_timeout_s` | `600` | how long the model may take to send the next bytes |
 | `client_timeout_s` | `60` | a client that sends nothing for this long is dropped |
 | `max_body_mb` | `32` | the largest request body |
-| `max_connections` | `512` | connections at a time; more get a short `503`. Of them, an eighth (at most 64, at least 1 from 2 on) is kept for the workers' registrations and heartbeats: clients' requests get a short `503` beyond the rest, so that a gateway full of waiting requests still hears its jobs. It does not keep connections from someone who holds them open on purpose without sending a request (they are dropped after `client_timeout_s`) |
+| `max_connections` | `512` | connections at a time; more get a short `503`. Of them, an eighth (at most 64, at least 1 from 2 on) is kept for the workers' registrations and heartbeats: clients' requests get a short `503` beyond the rest, so that a gateway full of waiting requests still accepts its jobs' connections. It does not keep connections from someone who holds them open on purpose without sending a request (they are dropped after `client_timeout_s`) |
 
 ## The job script
 

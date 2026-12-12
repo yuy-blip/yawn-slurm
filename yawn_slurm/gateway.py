@@ -6,10 +6,13 @@
           cluster user gets their own key with no list to maintain. Key -> user name.
   when    a request for a model that is not running submits its job (sbatch). While the job loads the request is
           held open and answered when it is ready; while Slurm keeps the job waiting the reply is 503 with Slurm's
-          reason and Retry-After. Once running, it stays until Slurm gives its GPU to another job (or, with no
-          request for it here, the gateway lets it go when another model's shared job waits: they share one place).
-  where   the job runs `yawn_slurm.worker`, which guards the model server and registers here; its address is taken from
-          that connection. Nothing is shared through files, and with `{socket}` the model server is never on the network.
+          reason and Retry-After. Once running, it runs until its time limit or until Slurm gives its GPU to another
+          job; the gateway cancels it for another user's job waiting in its place, or, with no request for it here,
+          when another model's shared job waits (they share one place).
+  where   the job runs `yawn_slurm.worker`, which passes on to the model server only requests that carry the job's
+          secret, and registers here; its address is taken from that connection. The job and the gateway share no
+          files (the gateway shares usage.json and facts.json with the settling role only), and with `{socket}` the
+          model server is never on the network.
   order   a job is sent as many requests at a time as its server runs (its job script's --max-num-seqs: the worker says
           it); the rest wait here, and the next goes to the request whose user's job Slurm would start first (their
           default account's job in its lowest QoS). A request that takes several of the server's places (n above 1, a
@@ -22,7 +25,8 @@
           freed one goes to the waiting part with the smallest number): one whose parts wait there pays nothing.
   place   the shared jobs run in a place the site already has (a QoS, or a partition, which every other one on their GPUs
           can preempt), with the largest nice a user may give and a time limit. Others whose jobs may run in that same
-          place are not preempted by them (Slurm never preempts within one): a shared job is let go when one of theirs waits.
+          place are not preempted by them (Slurm never preempts within one): the gateway cancels a shared job when one of
+          theirs waits.
   closed  while use of the shared models would count in nobody's priority (no settling role, or one that only shows the
           values it would write, or has set them back to 0), no request that does not say how long is sent to them.
 Which job gets a GPU, and when it is preempted, stays Slurm's decision (the place's).
@@ -72,8 +76,8 @@ except ImportError:  # run as a plain file
     VERSION = "unknown"
 
 DEFAULT_MSG = {
-    "queued": "All GPUs are in use by other jobs. The shared model uses only GPUs nobody else needs and waits behind every"
-              " job, so it starts once one is free{at}; try again later.",
+    "queued": "All GPUs are in use by other jobs. The shared model's job has the lowest priority and waits behind every"
+              " other job, so it starts once a GPU is free{at}; try again later.",
     "loading": "The model is loading. Try again in about {s} seconds.",
     "restarting": "The model's job is stopping or starting again. Try again in about {s} seconds.",
     "held": "The model's job is on hold (set by an administrator or its owner). It will not start until it is released.",
@@ -734,7 +738,7 @@ class Model:
             other = self.gw.yielded_to(self.name)
             if j is None and other and self.primary is self:  # (a new job would only be let go again while that one waits)
                 return ("waiting", 30, dict(id=None, state="PENDING", node="", start="N/A", reason=(
-                    f"its job was let go for job {other} of another user, which waits for GPUs in the shared jobs' place; a new"
+                    f"its job was cancelled for job {other} of another user, which waits for GPUs in the shared jobs' place; a new"
                     " one is asked for once that one no longer waits")))
             if j is None:
                 if self.primary is not self:
@@ -1281,7 +1285,7 @@ class Gateway:
         why = "; ".join(lost) or None
         if why != self.standby_why:
             log(f"Slurm would not take the shared jobs' GPUs back at once ({why}): no shared job is started, and an idle one"
-                " is let go, until it would (--check says more)" if why else "Slurm's settings keep the shared jobs behind"
+                " is cancelled, until it would (--check says more)" if why else "Slurm's settings keep the shared jobs behind"
                 " everyone again: shared jobs are started as before")
         self.standby_why = why
 
@@ -1322,7 +1326,7 @@ class Gateway:
         job, one shared job at a time: another only once the last one let go for it has left Slurm and it still waits.
         Read with one squeue at each poll, while a shared job runs, of every partition (-a: hidden ones and those this
         account may not use too); with others' jobs hidden from this account (PrivateData=jobs), none is seen, and the
-        shared job's time limit stands for them."""
+        shared job's time limit bounds their wait."""
         place = self.place
         running = [x for m in self.models.values() for x in m.replicas()
                    if x.job and x.job["state"] in ("RUNNING", "CONFIGURING") and x.stopping != x.job["id"]]

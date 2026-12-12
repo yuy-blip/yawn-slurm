@@ -31,9 +31,9 @@ Each rule is followed by the fact it comes from.
 
 1. **The model is kept loaded in the site's lowest place**, where every other job that may run on those GPUs can
    preempt it, and its time is paid by the gateway's account (right below root, no shares), not by any real user.
-   *Fact 1:* what serves nobody's request takes nobody's place, and is not paid twice by those who use it (fact 3).
-   Slurm does not preempt within the place (fact 4), so for others there the gateway gives the GPU back itself, and a
-   shared job's time limit bounds their wait if the gateway is broken.
+   *Fact 1:* what serves nobody's request must not keep anyone's job from starting, and is not paid twice by those who
+   use it (fact 3). Slurm does not preempt within the place (fact 4), so for others there the gateway cancels the shared
+   job itself, and a shared job's time limit bounds their wait if the gateway is broken.
 2. **A request that does not say how long uses spare GPU time**: it is served while no other job needs the GPU. Work
    that must not be stopped, or that should wait for a GPU in its sender's own turn, says how long (`llm-up --time`)
    and becomes the user's own job. *Fact 4:* one job that carries many people's requests, and the time nobody asks,
@@ -58,11 +58,14 @@ Each rule is followed by the fact it comes from.
 6. **A job is sent as many requests at once as its server runs** (its job script's `--max-num-seqs`, read by the
    worker). A request that takes several places is sent as one, not held until they are all free: its parts start as
    places free, and what waits in the server starts in the order of a number the gateway gives each request (vLLM's
-   priority scheduling). A request goes beyond the server's number only when, by the copy of its places, a part waits
-   there with a larger number, fewer parts than its places would start before it, and fewer than twice its number of
-   requests are sent to it; one such request at a time. *Fact 5:* the rest wait in the gateway, in Slurm's order and
-   unpaid; how a server runs what it is sent is up to whoever writes its job script, as for any job, so the gateway
-   holds back nothing the server could start.
+   priority scheduling). A request goes beyond the server's number only when all three hold, and only one such request
+   at a time:
+   - by the gateway's copy of the server's places, a part with a larger number waits there;
+   - the parts the server would start before it are fewer than the server's number;
+   - fewer than twice the server's number of requests are sent to the job.
+
+   *Fact 5:* the rest wait in the gateway, in Slurm's order and unpaid; how a server runs what it is sent is up to
+   whoever writes its job script, as for any job, so the gateway holds back nothing the server could start.
 7. **No lab or center keeps a model running for its members, not even paying for it.** *Fact 3:* a job's use counts
    for its one owner, so the others it served would be served without paying, which no job in Slurm allows.
 
@@ -77,7 +80,7 @@ three are what everyone else gives for it:
 
 - A job that needs the shared job's GPU waits for it to stop, up to KillWait (30 s by default) and the node's clean-up
   (its Epilog), as for any job Slurm stops; a request running then gets that long to finish.
-- A job of someone else in the shared jobs' own place waits for the gateway to let a shared job go: up to a poll
+- A job of someone else in the shared jobs' own place waits for the gateway to cancel a shared job: up to a poll
   (`poll_s`, 5 s by default) and KillWait more for each shared job, one at a time; while the gateway is broken, up to
   the shared job's time limit (an hour by default); where `PrivateData=jobs` hides their jobs from the gateway, up to
   that limit always ([Slurm setup](slurm-setup.md#how-shared-jobs-are-submitted)).
@@ -113,18 +116,19 @@ add up to it), but the split between users can be off:
 - A server's order is one number per request: the height of the sender's lowest QoS among the users' lowest QoS of
   the partition (how many lie below it in the chain of "can preempt"), then the priority. Where those QoS are not in
   levels (one can preempt a second, and neither can preempt a third), Slurm orders jobs of QoS that cannot preempt
-  each other by priority alone, and the server's order can differ: with normal preempting guest, and labb neither,
-  Slurm starts labb's job of highest priority first, the server normal's. The gateway's queue keeps Slurm's order, so
-  only parts that wait in the server can start in another; `--check` names such QoS.
+  each other by priority alone, and the server's order can differ: if QoS normal can preempt guest and labb can
+  preempt neither, Slurm starts labb's highest-priority job first, the server normal's. The gateway's queue keeps
+  Slurm's order, so only parts that wait in the server can start in another; `--check` names such QoS.
 - A client that closes its sending side after the request is taken for gone, and its request is cut.
 
 ## The parts
 
 **The shared job.** The model server runs as an ordinary Slurm job of the gateway's account, in a place the site
 already has, which the gateway finds in Slurm's settings and adds nothing to
-([Slurm setup](slurm-setup.md#the-place-for-the-shared-jobs)). It runs only on GPUs nobody else wants, Slurm takes
-them back for anyone's job, and with the largest nice a user may give it waits behind everyone. Its time is paid by
-the gateway's account, which ranks below everyone whatever it uses, so no real user's rank moves for it.
+([Slurm setup](slurm-setup.md#the-place-for-the-shared-jobs)). Jobs of a higher QoS or partition tier preempt it,
+the gateway cancels it for another user's job in the same place, and with the largest nice a user may give it waits
+behind everyone. Its time is paid by the gateway's account, which ranks below everyone whatever it uses, so no real
+user's rank moves for it.
 
 **The gateway.** An ordinary user's process in front of the shared job. Keys are handed out over a local socket on
 which the kernel identifies the caller, so there is no list of users for an administrator to maintain. It submits the
@@ -138,15 +142,15 @@ Unix socket, behind a small worker in the job, cannot be reached without going t
 **The user's own job.** `llm-up --time` runs the same model as the user's own job: queued at their priority, kept for
 that long, serving only them, charged by Slurm like any of their jobs. Their requests go to it while it runs.
 
-**The settling role.** Slurm adds usage only to a job's owner, but a privileged user may set a job's SiteFactor, a
-term of its priority. The settling role (`contrib/slurm-settle`), run on a schedule, computes from `sshare` each
-user's fair-share with their service use added (Slurm's Fair Tree, followed step by step) and writes
-`PriorityWeightFairshare × (F' − F)` into the SiteFactor of their waiting jobs. Their priority is then what the same
-use in their own jobs would have given; on a real Slurm, the priorities after a run equal those after the same use as
-real usage. It also writes the facts the gateway needs about everyone, so the gateway needs no privilege. When it
-cannot reproduce Fair Tree, it sets back what it wrote; then only the service is lost: users' own jobs still serve
-them, and the use already recorded counts once it writes again. Details: [Slurm setup](slurm-setup.md#the-settling-role)
-and [contrib/slurm-settle](../contrib/slurm-settle/README.md).
+**The settling role.** Slurm adds usage only to a job's owner, but a privileged user may set a job's SiteFactor, a term
+of its priority. The settling role (`contrib/slurm-settle`), run on a schedule, computes from `sshare` each user's
+fair-share with their service use added (Slurm's Fair Tree, followed step by step) and writes `PriorityWeightFairshare ×
+(F' − F)` into the SiteFactor of their waiting jobs. Their priority is then what the same use in their own jobs would
+have given; in one run on a real Slurm (one node, three users), the priorities after a run equal those after the same
+use as real usage. It also writes the facts the gateway needs about everyone, so the gateway needs no privilege. When it
+cannot reproduce Fair Tree, it sets back what it wrote; then only the service is lost: users' own jobs still serve them,
+and the use already recorded counts once it writes again. Details: [Slurm setup](slurm-setup.md#the-settling-role) and
+[contrib/slurm-settle](../contrib/slurm-settle/README.md).
 
 ## What it gives up
 
@@ -177,7 +181,7 @@ This version was checked on the same one-node real Slurm 26.05.1, with two GPUs 
 exist and the model server a stand-in: an ordinary user may give the largest nice, and the job then has priority 1;
 with preemption by QoS (an existing lowest QoS) and by partition priority (a tier-0 partition), --check finds the
 place and another user's job takes the shared job's GPUs back within a second; the account right below root with
-Fairshare 0 ranks last in sshare and the settling role still reproduces Slurm's fair-share; the gateway lets a
-shared job go when another user's job waits for GPUs in the same place; backfill starts a shared job early only
+Fairshare 0 ranks last in sshare and the settling role still reproduces Slurm's fair-share; the gateway cancels a
+shared job when another user's job waits for GPUs in the same place; backfill starts a shared job early only
 where it does not delay a waiting job's planned start; while the settling role only observes, requests that do not
 say how long get 503, and once it writes they are served. This version has not run on real GPUs or in production.

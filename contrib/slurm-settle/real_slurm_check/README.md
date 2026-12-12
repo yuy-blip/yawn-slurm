@@ -3,8 +3,9 @@
 Purpose: verify that the SiteFactor the settling role writes (`settle.py run`) gives the priorities that the same use
 gives once it is real usage, with nothing added to Slurm.
 
-Setup (a sandbox built from source, run as root since jobs are submitted with `--uid`): Slurm 26.05.1, slurmdbd +
-MariaDB, one node with 4 CPUs, priority/multifactor with PriorityWeightFairshare=10000, Fair Tree (the default),
+Setup (a test installation built from source, run as root since jobs are submitted with `--uid`): Slurm 26.05.1,
+slurmdbd + MariaDB, one node with 4 CPUs, priority/multifactor with PriorityWeightFairshare=10000, Fair Tree (the
+default),
 PriorityCalcPeriod=1, `TRESBillingWeights=CPU=2`, no site_factor plugin. Users alice and bob in account `hpc`, dave in
 `labx`; the service account's user `llm` in `service`; the settling role's user, made as docs/slurm-setup.md (The two stages)
 describes it (`AdminLevel=Operator`, a wckey and no account, so no association).

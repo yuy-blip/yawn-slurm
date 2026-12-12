@@ -920,7 +920,7 @@ def tests():
               " longer waits, a new one is; a shared job on other nodes is kept. The waiting jobs are read with squeue's format,"
               " and an end mark new at every call, in its environment",
               kept_none and let_go and said_go and time.time() - t_r < 30 and code_l == 503 and "model_waiting" in b_l
-              and f"let go for job {theirs}" in b_l and none_new and code_b == 200 and others_kept and pending_calls
+              and f"cancelled for job {theirs}" in b_l and none_new and code_b == 200 and others_kept and pending_calls
               and all("-o" not in c_["args"] and re.fullmatch(r"JobArrayId:0\|,UserName:0\|,QOS:0\|,Partition:0\|,tres-per-node:0\|,"
                                                               r"tres-per-job:0\|,tres-per-task:0\|,tres-per-socket:0\|,Reason:0\|[0-9a-f]{16}",
                                                               c_["format"]) for c_ in pending_calls)
@@ -2105,7 +2105,7 @@ def tests():
 
         def real(rows, recs):  # Slurm's own output: sshare -a -l -m -P (its first ten columns) and slurmctld's records
             return ("Account|User|Partition|RawShares|NormShares|RawUsage|NormUsage|EffectvUsage|FairShare|LevelFS\n" + rows,
-                    "".join(f"ClusterName=sb5 Account={a_} UserName={u_} Partition= Priority=0 ID=1\n    UsageRaw/Norm/Efctv={r_}/0.00/0.00\n"
+                    "".join(f"ClusterName=test Account={a_} UserName={u_} Partition= Priority=0 ID=1\n    UsageRaw/Norm/Efctv={r_}/0.00/0.00\n"
                             for a_, u_, r_ in (r.split() if r.count(" ") == 2 else r.split()[:1] + [""] + r.split()[1:] for r in recs)))
         # (read on a test cluster with Slurm 26.05.1) account labp under labx has Fairshare=parent; dave is in labx and in
         # labp. Fair Tree puts labp's children with labx's: dave's two associations, both unused, tie (1.0, as root and service do)
@@ -2371,8 +2371,9 @@ def tests():
               f"{code_o} {sites()} {seen_o} {stage_o} {out_o[-600:]} | {code_t} {out_t[-200:]}")
         gt = open(os.path.join(ROOT, "contrib", "slurm-settle", "real_slurm_check", "ground_truth.sh")).read()
         gt_runs = re.findall(r"^RUN=\"(run\b[^\"]*)\"", gt, re.M)
-        check("the sandbox check (real_slurm_check/ground_truth.sh) runs the settling role at its write stage: it compares the"
-              " priorities after the values are written with those after real use, and the observe stage writes none",
+        check("the check on a test installation of Slurm (real_slurm_check/ground_truth.sh) runs the settling role at its"
+              " write stage: it compares the priorities after the values are written with those after real use, and the"
+              " observe stage writes none",
               len(gt_runs) == 1 and gt_runs[0].split()[1:3] == ["--stage", "write"], f"{gt_runs}")
         code, out = settle(*run, operator=False)
         check("settle.py run as an ordinary user: Slurm refuses the SiteFactor, it says so (is this user an Operator?) and exits with"

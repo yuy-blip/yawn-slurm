@@ -4,9 +4,9 @@ Makes the use of a shared model count in Slurm's fair-share priority, without ch
 without adding anything to Slurm. Without it the gateway records who used what, but the use costs nobody anything in
 Slurm. License: GPL-2.0-or-later (see `COPYING`), because the fair-share calculation follows Slurm's code.
 
-Status: in a sandbox Slurm 26.05.1 with slurmdbd, the calculation reproduces the fair-share values of `sshare`, and
-the job priorities after a run equal those after the same use as real usage (`real_slurm_check/`). It has not been
-used in production.
+Status: in a test installation of Slurm 26.05.1 with slurmdbd (one node, three users, one run), the calculation
+reproduces the fair-share values of `sshare`, and the job priorities after a run equal those after the same use as real
+usage (`real_slurm_check/`). It has not been used in production.
 
 ## The idea
 
@@ -17,8 +17,8 @@ and Slurm has a term a privileged user may set on any job, SiteFactor (`scontrol
     SiteFactor(user) = round(PriorityWeightFairshare * (F'(user) - F(user)))
 
 where F is the fair-share factor from `sshare` and F' is the same with the service use added. The job's priority is
-then what it would have been had the service use been ordinary job usage. Adding use to one person also moves the
-people they fall behind, so every user's jobs are written.
+then what it would have been had the service use been ordinary job usage. Adding use to one person also changes the
+rank of users who were behind them, so every user's jobs are written.
 
 ## Parts
 
@@ -28,7 +28,7 @@ people they fall behind, so every user's jobs are written.
 | `settle.py reset` | sets the SiteFactor it wrote back to 0. Run it before removing the role. |
 | `job_submit.lua` | optional, for slurmctld's `JobSubmitPlugins=lua`: gives a job, when it is submitted, the value the last run computed for its user and account (`settle.py run --table`), instead of from the next run. |
 | `settle.py check` | reads sshare and slurmctld's records as a run does and compares its fair-share values with Slurm's own (read-only; prints counts, no names). |
-| `real_slurm_check/` | the sandbox check: script and result. |
+| `real_slurm_check/` | the check on a test installation of Slurm: script and result. |
 
 ## Use with the gateway
 
@@ -39,7 +39,9 @@ minute, first as the gateway's account (observe), then from the schedule of an a
     /opt/yawn/bin/python settle.py run [--stage write] --usage /path/to/llm/workdir/usage.json \
       --facts /var/lib/yawn/facts.json --state /var/lib/yawn/state.json [--table /var/lib/yawn-slurm/site_factor.txt]
 
-and `"facts": "/var/lib/yawn/facts.json"` in the gateway's config. It needs the gateway's package to read what Slurm
+and `"facts": "/var/lib/yawn/facts.json"` in the gateway's config. These paths are those of the write stage, run by
+root; `/var/lib/yawn` is not writable by `llm`, so at the observe stage use a directory of `llm`'s own, as in Getting
+started. It needs the gateway's package to read what Slurm
 says about users the same way the gateway does.
 
 ## What it writes, and when it does not
