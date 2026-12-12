@@ -3132,7 +3132,8 @@ def tests():
                 from_file = (g.fsterm.get("bob"), g.eligible("alice", g.models["m1"]) == collected["users"]["alice"][g.models["m1"].partition or ""])
                 with mock.patch.object(gwmod, "log") as lg:
                     json.dump(dict(g.facts, t=time.time(), settled={"t": time.time(), "why": "the fair-share Slurm computes is not reproduced"}), open(ff, "w"))
-                    g.update_facts(False)
+                    os.utime(ff, ns=(time.time_ns(), time.time_ns() + 2 * 10 ** 9))  # (seen as changed: written within one tick of the clock
+                    g.update_facts(False)                                             # the filesystem stamps files with, it would not be)
                     g.update_facts(False)
                     json.dump(dict(g.facts, t=time.time(), settled={"t": time.time(), "why": "Slurm's fair-share is not reproduced since 10:00:00",
                                                                     "waiting": True}), open(ff, "w"))
